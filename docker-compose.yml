@@ -1,0 +1,131 @@
+version: '3.8'
+
+networks:
+  monitor-net:
+    driver: bridge
+  bigdata-net:
+    external: true  # Manualmente (compartilhamento) > docker network create bigdata-net
+
+volumes:
+  grafana_data: {}
+
+services:
+  # 1. Prometheus Server
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - monitor-net
+    restart: unless-stopped
+
+  # 2. Node Exporter (Para coletar métricas do host)
+  node_exporter:
+    image: prom/node-exporter:latest
+    container_name: node_exporter
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/host/rootfs'
+    networks:
+      - monitor-net
+    restart: unless-stopped
+
+  # 3. Grafana Server
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_DATABASE_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      # Persiste os dados de dashboards e configuraÃ§Ãµes
+      - grafana_data:/var/lib/grafana
+      #Configure a conexão no Grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning 
+    networks:
+      monitor-net:
+      bigdata-net:
+    restart: unless-stopped
+    # Define uma dependÃªncia: Grafana sÃ³ inicia apÃ³s Prometheus e Node Exporter
+    depends_on:
+      - prometheus
+      - node_exporter
+
+  # 4. Alertmanager
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - ./email.tmpl:/etc/alertmanager/email.tmpl
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    networks:
+      - monitor-net
+    restart: unless-stopped
+
+  # 5. cAdvisor (Monitoramento de Containers)
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks:
+      - monitor-net
+    restart: unless-stopped
+    privileged: true # Necessário em algumas distros Linux modernas
+
+  # 6. Blackbox Exporter (Monitoramento de URL/ICMP)
+  blackbox_exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox_exporter
+    ports:
+      - "9115:9115"
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/config.yml
+    command:
+      - '--config.file=/etc/blackbox_exporter/config.yml'
+    networks:
+      - monitor-net
+    restart: unless-stopped
+
+
+  # 7. PostgreSQL Exporter
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter
+    container_name: postgres_exporter
+    ports:
+      - "9187:9187"
+    environment:
+      - DATA_SOURCE_NAME=postgresql://postgres:${POSTGRES_PASSWORD}@postgresql:5432/postgres?sslmode=disable
+    networks:
+      - monitor-net
+    restart: unless-stopped
+    # 'host.docker.internal' é usado para acessar um banco rodando na máquina host (fora do docker).
+    # Se o banco for outro container, use o nome do serviço (ex: 'meu-postgres').
+

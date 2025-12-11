@@ -1,0 +1,48 @@
+global:
+  scrape_interval: 15s # Puxa métricas a cada 15 segundos
+  evaluation_interval: 15s # Com que frequência as regras de alerta são avaliadas
+
+# Adicione este bloco para apontar para o arquivo de regras
+rule_files:
+  - "alert_rules.yml"
+
+# Conectar o Prometheus ao Alertmanager
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          # Nome do serviço definido no docker-compose + porta padrão
+          - alertmanager:9093
+
+scrape_configs:
+  # Monitoramento do próprio Prometheus
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Monitoramento do Node Exporter (para métricas do host)
+  - job_name: 'node_exporter'
+    static_configs:
+      # O nome do serviço no Docker Compose é "node_exporter"
+      - targets: ['node_exporter:9100']
+
+  - job_name: 'postgresql'
+    static_configs:
+      - targets: ['postgres_exporter:9187']
+
+  # Job para verificar sites via Blackbox Exporter
+  - job_name: 'blackbox'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]  # Usa o módulo definido no blackbox.yml
+    static_configs:
+      - targets:
+        - http://prometheus:9090  # Testando o próprio Prometheus internamente
+        #- http://localhost:8081 # API java local
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox_exporter:9115  # Endereço do serviço Blackbox

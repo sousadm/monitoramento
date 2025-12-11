@@ -1,0 +1,31 @@
+# Environment variables
+.env
+*.env.local
+*.env.*.local
+alertmanager.yml
+
+# Docker
+docker-compose.override.yml
+
+# Volumes
+prometheus_data/
+grafana_data/
+alertmanager_data/
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup files
+*.bak
+*.backup

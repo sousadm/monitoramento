@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: PostgreSQL (cadastro)
+    type: postgres
+    access: proxy
+    url: postgresql:5432  # Nome do serviço na rede bigdata-net (compartilhada)
+    database: cadastro
+    user: postgres
+    secureJsonData:
+      password: "${POSTGRES_PASSWORD}"
+    jsonData:
+      sslmode: "disable"
+      postgresVersion: 1500
+      timescaledb: false
+    editable: true

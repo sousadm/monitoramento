@@ -1,0 +1,46 @@
+{{ define "email.custom.html" }}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Alerta Prometheus</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: #f9f9f9; padding: 20px; border-radius: 5px; }
+        .header { padding: 10px; text-align: center; color: white; border-radius: 5px 5px 0 0; }
+        .firing { background-color: #d32f2f; } /* Vermelho para problemas */
+        .resolved { background-color: #388e3c; } /* Verde para resolvido */
+        .alert-item { background: white; margin: 10px 0; padding: 15px; border-left: 5px solid #ccc; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .alert-item.critical { border-left-color: #d32f2f; }
+        .alert-item.warning { border-left-color: #fbc02d; }
+        .label { font-weight: bold; color: #555; }
+        .footer { font-size: 12px; text-align: center; margin-top: 20px; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header {{ if eq .Status "firing" }}firing{{ else }}resolved{{ end }}">
+            <h2>
+                {{ if eq .Status "firing" }}🔥 PROBLEMA DETECTADO{{ else }}✅ PROBLEMA RESOLVIDO{{ end }}
+                ({{ .Alerts.Firing | len }} tocando)
+            </h2>
+        </div>
+
+        {{ range .Alerts }}
+        <div class="alert-item {{ .Labels.severity }}">
+            <p><span class="label">Alerta:</span> {{ .Labels.alertname }}</p>
+            <p><span class="label">Severidade:</span> {{ .Labels.severity | toUpper }}</p>
+            <p><span class="label">Resumo:</span> {{ .Annotations.summary }}</p>
+            <p><span class="label">Detalhe:</span> {{ .Annotations.description }}</p>
+            <p><span class="label">Host:</span> {{ .Labels.instance }}</p>
+            <p><span class="label">Início:</span> {{ .StartsAt.Format "02/01/2006 15:04:05" }}</p>
+        </div>
+        {{ end }}
+
+        <div class="footer">
+            Enviado pelo Alertmanager via Prometheus
+        </div>
+    </div>
+</body>
+</html>
+{{ end }}
